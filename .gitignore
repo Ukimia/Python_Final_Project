@@ -1,0 +1,8 @@
+openclip.npz
+__pycache__/
+*.pyc
+__MACOSX/
+._*
+.DS_Store
+.venv/
+venv/
