@@ -165,14 +165,20 @@ class ImageEncoder:
     def patchify(self, images):
         """TODO-01: Split [B,3,224,224] into forty-nine 32x32 patches; [B,49,3072]."""
         # Step 1: Separate patch-grid axes from pixels; [B,3,7,32,7,32]. [TODO-01]
-        raise NotImplementedError("TODO-01 Step 1")
+        ##raise NotImplementedError("TODO-01 Step 1")
+        B=images.shape[0]
+        patches=images.reshape(B,3,7,32,7,32)
+
 
         # Step 2: Put patch rows/columns before patch pixels; [B,7,7,3,32,32]. [TODO-01]
-        raise NotImplementedError("TODO-01 Step 2")
+        ##raise NotImplementedError("TODO-01 Step 2")
+        patches=patches.transpose(0,2,4,1,3,5)
+
 
         # Step 3: Flatten in row-major patch order; 49 patches, 3*32*32=3072 pixels. [TODO-01]
-        raise NotImplementedError("TODO-01 Step 3")
-
+        ##raise NotImplementedError("TODO-01 Step 3")
+        return patches.reshape(B,49,3072)
+        
     def embed(self, images):
         """TODO-05: Build visual tokens and add learned positions; [B,50,768]."""
         # Step 1: Turn the pixels into forty-nine patch vectors; [B,49,3072]. (provided)
