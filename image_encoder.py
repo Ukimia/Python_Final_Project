@@ -38,10 +38,15 @@ class MultiHeadAttention:
     def split_heads(self, x):
         """TODO-02: Split D features into H heads; D=768,H=12 or D=512,H=8."""
         # Step 1: Separate head and feature axes; [B,L,D] -> [B,L,H,64]. [TODO-02]
-        raise NotImplementedError("TODO-02 Step 1")
-
+        ##raise NotImplementedError("TODO-02 Step 1")
+        x=x.reshape(x.shape[0],x.shape[1],self.heads,self.head_dim)
+        
+        
         # Step 2: Move the head axis before tokens; [B,L,H,64] -> [B,H,L,64]. [TODO-02]
-        raise NotImplementedError("TODO-02 Step 2")
+        ##raise NotImplementedError("TODO-02 Step 2")
+        x=x.transpose(0,2,1,3)
+        return x
+
 
     def __call__(self, x, causal=False):
         """TODO-03: Compute H-head attention; input/output [B,L,D]."""
