@@ -52,21 +52,25 @@ class MultiHeadAttention:
         """TODO-03: Compute H-head attention; input/output [B,L,D]."""
         # Step 1: Apply the combined linear projection; [B,L,D] -> [B,L,3D]. [TODO-03]
         # Original OpenCLIP linear weights are [out,in], so use weight.T.
-        raise NotImplementedError("TODO-03 Step 1")
-
+        ##raise NotImplementedError("TODO-03 Step 1")
+        qkv = x @ self.qkv_weight.T + self.qkv_bias
         # Step 2: Slice the last axis into three D-feature arrays Q, K and V. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 2")
-
+        ##raise NotImplementedError("TODO-03 Step 2")
+        D = self.width
+        q = qkv[:, :, 0:D]
+        k = qkv[:, :, D:2*D]
+        v = qkv[:, :, 2*D:3*D]
         # Step 3: Split each array into H heads; [B,L,D] -> [B,H,L,64]. (provided)
         q = self.split_heads(q)
         k = self.split_heads(k)
         v = self.split_heads(v)
 
         # Step 4: Transpose K's last two axes; [B,H,L,64] -> [B,H,64,L]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 4")
-
+        ##raise NotImplementedError("TODO-03 Step 4")
+        k=k.transpose(0,1,3,2)
         # Step 5: Multiply Q by K-transposed and divide by sqrt(64); [B,H,L,L]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 5")
+        ##raise NotImplementedError("TODO-03 Step 5")
+        scores = (q @ k)/8
 
         # Step 6: This OpenCLIP checkpoint has no text padding-key mask. (provided)
         # Causal attention prevents future PAD tokens from affecting the EOT token.
@@ -78,25 +82,33 @@ class MultiHeadAttention:
                 scores[:, :, query, query + 1:] = -1e9
 
         # Step 8: Subtract each row's maximum before exponentiating; [B,H,L,1]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 8")
+        ##raise NotImplementedError("TODO-03 Step 8")
+        max_scores = scores.max(dim=-1, keepdim=True)
+        scores = scores - max_scores    
 
         # Step 9: Exponentiate the shifted scores; [B,H,L,L]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 9")
+        ##raise NotImplementedError("TODO-03 Step 9")
+        scores = np.exp(scores)
 
         # Step 10: Divide by each row's sum to obtain attention probabilities. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 10")
+        ##raise NotImplementedError("TODO-03 Step 10")
+        attention_probs = scores / scores.sum(dim=-1, keepdim=True)
 
         # Step 11: Weight the values by these probabilities; [B,H,L,64]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 11")
+        ##raise NotImplementedError("TODO-03 Step 11")
+        out = attention_probs @ v
 
         # Step 12: Move tokens before heads; [B,H,L,64] -> [B,L,H,64]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 12")
+        ##raise NotImplementedError("TODO-03 Step 12")
+        out = out.transpose(0, 2, 1, 3)
 
         # Step 13: Join H heads back into D features; [B,L,H,64] -> [B,L,D]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 13")
+        ##raise NotImplementedError("TODO-03 Step 13")
+        out = out.reshape(out.shape[0], out.shape[1], -1)
 
         # Step 14: Apply the output linear projection; [B,L,D]. [TODO-03]
-        raise NotImplementedError("TODO-03 Step 14")
+        ##raise NotImplementedError("TODO-03 Step 14")
+        return out @ self.out_weight.T + self.out_bias
 
 class GELU:
     def __call__(self, x):
