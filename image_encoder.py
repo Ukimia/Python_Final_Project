@@ -143,28 +143,32 @@ class TransformerBlock:
     def __call__(self, x, causal=False):
         """TODO-04: Connect attention, MLP and residual paths; [B,L,D]."""
         # Step 1: Normalize features before attention; [B,L,D]. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 1")
-
+        ##raise NotImplementedError("TODO-04 Step 1")
+        normalized=self.norm1(x)
         # Step 2: Run attention with the supplied causal settings. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 2")
-
+       ##raise NotImplementedError("TODO-04 Step 2")
+        use_causal = causal
+        attention_out = self.attention(normalized, causal=use_causal)
         # Step 3: Add the attention output to the original input (first residual). [TODO-04]
-        raise NotImplementedError("TODO-04 Step 3")
-
+        ##raise NotImplementedError("TODO-04 Step 3")
+        x+=attention_out
         # Step 4: Normalize again before the MLP; [B,L,D]. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 4")
+        ##raise NotImplementedError("TODO-04 Step 4")
+        normalized=self.norm2(x)
 
         # Step 5: Apply the first linear layer; [B,L,D] -> [B,L,4D]. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 5")
-
+        ##raise NotImplementedError("TODO-04 Step 5")
+        hidden=normalized@self.fc1_weight.T+self.fc1_bias
         # Step 6: Apply GELU to the 4D hidden features. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 6")
+        ##raise NotImplementedError("TODO-04 Step 6")
+        hidden=self.gelu(hidden)
 
         # Step 7: Apply the second linear layer; [B,L,4D] -> [B,L,D]. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 7")
-
+        ##raise NotImplementedError("TODO-04 Step 7")
+        mlp_out = hidden @ self.fc2_weight.T + self.fc2_bias
         # Step 8: Add the MLP output to x (second residual); [B,L,D]. [TODO-04]
-        raise NotImplementedError("TODO-04 Step 8")
+        ##raise NotImplementedError("TODO-04 Step 8")
+        return x+mlp_out
 
 class ImageEncoder:
     def __init__(self, weights):
