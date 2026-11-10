@@ -225,24 +225,28 @@ class ImageEncoder:
         x = self.embed(images)
 
         # Step 2: Normalize the visual tokens before the Transformer. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 2")
-
+        ##raise NotImplementedError("TODO-06 Step 2")
+        x = self.pre_norm(x)
         # Step 3: Run all 12 Transformer layers with all image tokens visible. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 3")
-
+        ##raise NotImplementedError("TODO-06 Step 3")
+        for block in self.blocks:
+            x = block(x, causal=False)
         # Step 4: Select CLS at token zero; [B,50,768] -> [B,768]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 4")
+        ##raise NotImplementedError("TODO-06 Step 4")
+        x = x[:, 0]
 
         # Step 5: Normalize CLS, then project into the shared space; [B,512]. [TODO-06]
         # visual.proj is already [in,out], so do NOT transpose it.
-        raise NotImplementedError("TODO-06 Step 5")
-
+        ##raise NotImplementedError("TODO-06 Step 5")
+        x = self.post_norm(x)
+        x = x @ self.projection
         # Step 6: Sum squared features, then take sqrt for row lengths; [B,1]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 6")
-
+        ##raise NotImplementedError("TODO-06 Step 6")
+        lengths = np.sqrt(np.sum(x ** 2, axis=1, keepdims=True))
         # Step 7: Clamp lengths below 1e-12 with boolean indexing. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 7")
+        ##raise NotImplementedError("TODO-06 Step 7")
+        lengths[lengths < 1e-12] = 1e-12
 
         # Step 8: Divide each vector by its length using broadcasting; [B,512]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 8")
-
+        ##raise NotImplementedError("TODO-06 Step 8")
+        return x / lengths
