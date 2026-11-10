@@ -83,7 +83,7 @@ class MultiHeadAttention:
 
         # Step 8: Subtract each row's maximum before exponentiating; [B,H,L,1]. [TODO-03]
         ##raise NotImplementedError("TODO-03 Step 8")
-        max_scores = scores.max(dim=-1, keepdim=True)
+        max_scores = scores.max(axis=-1, keepdims=True)
         scores = scores - max_scores    
 
         # Step 9: Exponentiate the shifted scores; [B,H,L,L]. [TODO-03]
@@ -92,7 +92,7 @@ class MultiHeadAttention:
 
         # Step 10: Divide by each row's sum to obtain attention probabilities. [TODO-03]
         ##raise NotImplementedError("TODO-03 Step 10")
-        attention_probs = scores / scores.sum(dim=-1, keepdim=True)
+        attention_probs = scores / scores.sum(axis=-1, keepdims=True)
 
         # Step 11: Weight the values by these probabilities; [B,H,L,64]. [TODO-03]
         ##raise NotImplementedError("TODO-03 Step 11")
