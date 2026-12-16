@@ -1,71 +1,79 @@
-# NumPy OpenCLIP — Student Lab
+# 用 NumPy 实现 OpenCLIP 图文检索
 
-Complete the real fine-tuned ViT-B-32 using elementary NumPy. Exercise locations, numbers and selected Step positions match `szu-python/lab.md`: **nine exercises with 45 step blanks**, rather than entire missing functions. 183/249 executable lines (73.5%) are provided; 66/249 (26.5%) are withheld. Detailed answers and teaching explanations are in [../lab.md](../lab.md).
+深圳大学《Python 程序设计》课程大作业。输入一段英文，可以从候选图库中找到最匹配的图片。输入一张本地图片，也可以找出最匹配的图片描述和新闻标题。
 
-The release contains exactly six Python files:
+项目基于课程提供的 OpenCLIP ViT-B/32 模型和已微调权重。我用 NumPy 完成了 9 个练习中的图像编码、文本编码、相似度计算和对比损失。课程提供了预处理、权重加载、部分模型组件和测试脚本。项目运行时直接使用已有权重，无需训练。
 
-| File | Purpose | Exercises |
+[原始英文作业说明](docs/student-lab.md) · [演示数据说明](demo_data/README.md)
+
+## 快速运行
+
+在 Windows PowerShell 中打开项目根目录，也就是 `test.py` 所在的文件夹。
+
+**先准备权重。** 从课程提供的项目压缩包中取出 `openclip.npz`，放在 `test.py` 旁边。这个文件包含模型权重和文本分词所需的数据，未上传到 GitHub。默认演示需要的 10 组图文和测试参考值已包含在 `demo_data/` 中。
+
+首次使用时，创建虚拟环境并安装依赖。本地使用 Python 3.13.6、NumPy 2.5.4 和 Pillow 13.0.0。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install numpy pillow
+```
+
+已有可用的虚拟环境时，可以直接启动交互模式。
+
+```powershell
+.\.venv\Scripts\python.exe test.py
+```
+
+等待模型加载完成，看到输入提示后，每次输入一条查询并按回车。
+
+| 输入示例 | 输出 |
+| --- | --- |
+| `a person riding a bicycle` | 候选库中最匹配的一张图片的路径 |
+| `C:\photos\cat.jpg`（换成实际图片路径） | 候选库中最匹配的一条描述和标题 |
+| `q` | 退出程序 |
+
+默认候选库只有 10 组图文。即使库中没有完全符合描述的图片，程序也会返回得分最高的一项。
+
+### 单次查询与导出
+
+在 PowerShell 中运行以下命令，可以直接检索并把结果导出到 `results` 目录。
+
+```powershell
+.\.venv\Scripts\python.exe test.py --text "a basketball player" --output results
+.\.venv\Scripts\python.exe test.py --image ".\demo_data\images\n24_0001e992-dc11-5150-88f8-950f63d314c1.jpg" --output results
+```
+
+## 实现思路
+
+模型把一张图片和一段文字分别转换成 512 个数，再比较两个向量的方向。两个向量都经过长度归一化，因此直接做点积就能得到余弦相似度。分数越高，模型认为这对图文越匹配。
+
+| 练习 | 代码 | 实现内容 |
 | --- | --- | --- |
-| preprocess_image.py | PIL resize/crop, pixel normalization and tensor layout | Fully provided |
-| preprocess_text.py | Original BPE, caption+headline, token IDs and padding | Fully provided |
-| image_encoder.py | Patches, multi-head attention, residual blocks and image encoding | TODO-01 to TODO-06 |
-| text_encoder.py | Word/position embeddings, causal attention and EOT pooling | TODO-07 |
-| clip.py | Loading, cosine similarity, symmetric CLIP loss and ranking | TODO-08 to TODO-09 |
-| test.py | Reference checks and arbitrary text/image retrieval | Fully provided |
+| TODO-01 | [image_encoder.py](image_encoder.py) | 将 224 × 224 的图片按行切成 49 个 32 × 32 的图块，每块展开为 3072 个数。 |
+| TODO-02～04 | [image_encoder.py](image_encoder.py) | 拆分注意力头，计算注意力分数和稳定的 softmax，再连接多层感知机与两条残差路径。 |
+| TODO-05～06 | [image_encoder.py](image_encoder.py) | 将图块映射到 768 维，加入 CLS 和位置信息。经过 12 层 Transformer 后，取出 CLS 作为整张图的表示，投影到 512 维并归一化。 |
+| TODO-07 | [text_encoder.py](text_encoder.py) | 用因果注意力处理文本，每个位置只能看到自身及之前的内容。取第一个结束标记 EOT 的向量，投影到 512 维并归一化。 |
+| TODO-08 | [clip.py](clip.py) | 计算 N 张图片与 M 段文字之间的相似度，得到 N 行 M 列的分数矩阵。 |
+| TODO-09 | [clip.py](clip.py) | 对按顺序配对的图文，分别计算以图搜文和以文搜图的交叉熵损失，再取平均值。 |
 
-| Exercise | File and method | Answer lines | Focus |
-| --- | --- | ---: | --- |
-| TODO-01 | image_encoder.py · ImageEncoder.patchify | 3 | Patch axes and pixel order |
-| TODO-02 | image_encoder.py · MultiHeadAttention.split_heads | 2 | Head splitting |
-| TODO-03 | image_encoder.py · MultiHeadAttention.__call__ | 16 | Q/K/V, scaled scores and stable softmax |
-| TODO-04 | image_encoder.py · TransformerBlock.__call__ | 8 | Pre-norm and two residual paths |
-| TODO-05 | image_encoder.py · ImageEncoder.embed | 3 | Patch projection, CLS and positions |
-| TODO-06 | image_encoder.py · ImageEncoder.__call__ | 10 | Twelve layers, CLS pooling and image normalization |
-| TODO-07 | text_encoder.py · TextEncoder.__call__ | 13 | Causal layers, EOT pooling and projection |
-| TODO-08 | clip.py · CLIP.similarity | 1 | Bidirectional cosine matrix |
-| TODO-09 | clip.py · CLIP.contrastive_loss | 10 | Symmetric CLIP objective |
+## 测试与结果
 
-Only `[TODO-XX]` steps need answers. Replace each `raise NotImplementedError("TODO-XX Step N")` with the calculation described by the adjacent English comment. Keep the provided steps and calling structure. Shapes, axes and weight-transpose rules are documented beside each blank. Preprocessing, LayerNorm, ordinary GELU, causal masking, word embeddings, text L2 normalization, weight loading, sorting and tests are already complete.
-
-Use elementary NumPy: array, reshape, transpose, tile, concatenate, stack, mean/sum/max, sqrt/exp, matrix multiplication and indexing, plus basic Python loops and lists. math.log and the provided math.erf GELU are Python standard-library functions. Do not call PyTorch, open_clip, SciPy, regex, ftfy or advanced NumPy model helpers.
-
-Inputs are `[B,3,224,224]` images and `[B,77]` BPE IDs; both towers return normalized `[B,512]`. The visual tower has 12 layers, width 768, 12 heads and MLP width 3072; text has 12 layers, width 512, 8 heads and MLP width 2048. Head dimension is 64. Linear weights are `[out,in]` and need `.T`; final visual.proj/text_projection are `[in,out]` and do not. Use causal=True on text; the real checkpoint has no padding-key mask. Locate the first EOT=49407. Text normalization is provided to avoid repeating the image-normalization exercise.
-
-`openclip.npz` contains the single fine-tuned 151,277,313-parameter FP32 model and original BPE merges. No model configuration or pretrained-model selection is needed. Model math uses NumPy, Pillow handles image I/O, and standard-library modules handle text and files. This directory contains inference and objective exercises; actual fine-tuning is in the teacher project.
+在项目根目录运行 [test.py](test.py) 的自动检查。
 
 ```powershell
-cd C:\Users\Fanfy\Desktop\fylab\szu_python_openclip\openclip_student
-python test.py
-python test.py --check
-python test.py --text "a person riding a bicycle"
-python test.py --image "C:\path\to\photo.jpg"
-python test.py --interactive
-python test.py --text "a basketball player" --output results
+.\.venv\Scripts\python.exe test.py --check
 ```
 
-Unfinished code reports the first missing step. After completion, `python test.py` starts continuous interaction: type plain text or paste an image path. Text returns only one best image path; an image returns only the best caption and headline. The model/gallery loads once. Enter `q` to exit; `text:...` and `image:...` also work. `--output` exports this single result. The default gallery contains ten curated local pairs.
+下表记录了默认候选库上的一次本地测试结果。
 
-`python test.py --check` calculates its own features, checks reference tokens/embeddings and the objective, then runs five text-to-image and five image-to-text cases.
+| 检查项 | 结果 |
+| --- | --- |
+| 图像和文本向量 | 在测试设定的误差范围内与课程提供的 FP32 参考值一致 |
+| 双向对比损失 | `1.29219425e-05`，通过有限且非负检查 |
+| 以文搜图 | 5 个案例的首位结果均符合预期 |
+| 以图搜文 | 5 个案例的首位结果均符合预期 |
 
-`data.csv` preserves all 20,000 source records. `demo_data` holds images, texts, source URLs, cases and independent references. These ten selected successes validate code, not overall accuracy.
+**10/10 表示通过了 10 个精选测试案例。** 这些案例用于检查实现是否符合预期，无法据此推算完整数据集上的准确率。
 
-## Restore demo data
-
-Keep `demo_data/data.csv` and `demo_data/rebuild.py`. Restore images, cases and independent reference with:
-
-```powershell
-python demo_data/rebuild.py
-```
-
-An existing restored dataset can be used with `--source-root "C:\path\to\datasets"`. The reference comes from the teacher file, not the unfinished student code. See [demo_data/README.md](demo_data/README.md).
-
-## Restore the complete dataset
-
-The shared datasets directory keeps only its source CSV and Python recovery script:
-
-```powershell
-python ../datasets/rebuild.py
-python test.py --full-gallery --text "a person riding a bicycle"
-```
-
-This creates raw/images and processed/all.csv; full-gallery mode then searches the 20,000 candidates using matching teacher features. Fine-tuning records and code are in `openclip_teacher`.
+根目录的 `data.csv` 保存了 20,000 条来源记录。若要使用 `--full-gallery`，还需要课程另行提供的完整数据和匹配的参考特征。仅运行默认演示和自动检查时无需准备这些文件。
