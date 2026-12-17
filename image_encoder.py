@@ -38,13 +38,13 @@ class MultiHeadAttention:
     def split_heads(self, x):
         """TODO-02: Split D features into H heads; D=768,H=12 or D=512,H=8."""
         # Step 1: Separate head and feature axes; [B,L,D] -> [B,L,H,64]. [TODO-02]
-        ##raise NotImplementedError("TODO-02 Step 1")
-        x=x.reshape(x.shape[0],x.shape[1],self.heads,self.head_dim)
-        
-        
+        # 将每个位置的特征均分给各个头。
+        x = x.reshape(x.shape[0], x.shape[1], self.heads, self.head_dim)
+
+
         # Step 2: Move the head axis before tokens; [B,L,H,64] -> [B,H,L,64]. [TODO-02]
-        ##raise NotImplementedError("TODO-02 Step 2")
-        x=x.transpose(0,2,1,3)
+        # 每个头独立处理整个序列。
+        x = x.transpose(0, 2, 1, 3)
         return x
 
 
@@ -52,25 +52,25 @@ class MultiHeadAttention:
         """TODO-03: Compute H-head attention; input/output [B,L,D]."""
         # Step 1: Apply the combined linear projection; [B,L,D] -> [B,L,3D]. [TODO-03]
         # Original OpenCLIP linear weights are [out,in], so use weight.T.
-        ##raise NotImplementedError("TODO-03 Step 1")
+        # 一次矩阵乘法同时计算查询、键和值。
         qkv = x @ self.qkv_weight.T + self.qkv_bias
         # Step 2: Slice the last axis into three D-feature arrays Q, K and V. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 2")
+        # 三个连续区间分别对应 Q、K、V。
         D = self.width
         q = qkv[:, :, 0:D]
-        k = qkv[:, :, D:2*D]
-        v = qkv[:, :, 2*D:3*D]
+        k = qkv[:, :, D:2 * D]
+        v = qkv[:, :, 2 * D:3 * D]
         # Step 3: Split each array into H heads; [B,L,D] -> [B,H,L,64]. (provided)
         q = self.split_heads(q)
         k = self.split_heads(k)
         v = self.split_heads(v)
 
         # Step 4: Transpose K's last two axes; [B,H,L,64] -> [B,H,64,L]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 4")
-        k=k.transpose(0,1,3,2)
+        # 只交换序列轴和特征轴，保留批次和头的顺序。
+        k = k.transpose(0, 1, 3, 2)
         # Step 5: Multiply Q by K-transposed and divide by sqrt(64); [B,H,L,L]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 5")
-        scores = (q @ k)/8
+        # 按每头的维度缩放，避免点积随维度增大。
+        scores = (q @ k) / math.sqrt(self.head_dim)
 
         # Step 6: This OpenCLIP checkpoint has no text padding-key mask. (provided)
         # Causal attention prevents future PAD tokens from affecting the EOT token.
@@ -82,32 +82,32 @@ class MultiHeadAttention:
                 scores[:, :, query, query + 1:] = -1e9
 
         # Step 8: Subtract each row's maximum before exponentiating; [B,H,L,1]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 8")
+        # 保留末轴，确保每个查询减去自己的最大值。
         max_scores = scores.max(axis=-1, keepdims=True)
-        scores = scores - max_scores    
+        scores = scores - max_scores
 
         # Step 9: Exponentiate the shifted scores; [B,H,L,L]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 9")
+        # 每行最大指数值为 1，避免指数溢出。
         scores = np.exp(scores)
 
         # Step 10: Divide by each row's sum to obtain attention probabilities. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 10")
+        # 同一查询对所有键的权重之和为 1。
         attention_probs = scores / scores.sum(axis=-1, keepdims=True)
 
         # Step 11: Weight the values by these probabilities; [B,H,L,64]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 11")
+        # 对每个查询，按注意力权重汇总对应的值。
         out = attention_probs @ v
 
         # Step 12: Move tokens before heads; [B,H,L,64] -> [B,L,H,64]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 12")
+        # 先把同一位置的所有头放到一起。
         out = out.transpose(0, 2, 1, 3)
 
         # Step 13: Join H heads back into D features; [B,L,H,64] -> [B,L,D]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 13")
+        # 由 NumPy 根据元素总数推断合并后的宽度。
         out = out.reshape(out.shape[0], out.shape[1], -1)
 
         # Step 14: Apply the output linear projection; [B,L,D]. [TODO-03]
-        ##raise NotImplementedError("TODO-03 Step 14")
+        # 输出投影混合各个头的特征。
         return out @ self.out_weight.T + self.out_bias
 
 class GELU:
@@ -142,33 +142,33 @@ class TransformerBlock:
 
     def __call__(self, x, causal=False):
         """TODO-04: Connect attention, MLP and residual paths; [B,L,D]."""
+
         # Step 1: Normalize features before attention; [B,L,D]. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 1")
-        normalized=self.norm1(x)
+        normalized = self.norm1(x)
+
         # Step 2: Run attention with the supplied causal settings. [TODO-04]
-       ##raise NotImplementedError("TODO-04 Step 2")
-        use_causal = causal
-        attention_out = self.attention(normalized, causal=use_causal)
+        # 图像允许全局注意力，文本沿用调用者传入的因果掩码设置。
+        attention_out = self.attention(normalized, causal=causal)
         # Step 3: Add the attention output to the original input (first residual). [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 3")
-        x+=attention_out
+        # 用新数组保存残差结果，避免改写调用方的输入。
+        x = x + attention_out
+
         # Step 4: Normalize again before the MLP; [B,L,D]. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 4")
-        normalized=self.norm2(x)
+        normalized = self.norm2(x)
+
 
         # Step 5: Apply the first linear layer; [B,L,D] -> [B,L,4D]. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 5")
-        hidden=normalized@self.fc1_weight.T+self.fc1_bias
+        hidden = normalized @ self.fc1_weight.T + self.fc1_bias
+
         # Step 6: Apply GELU to the 4D hidden features. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 6")
-        hidden=self.gelu(hidden)
+        hidden = self.gelu(hidden)
+
 
         # Step 7: Apply the second linear layer; [B,L,4D] -> [B,L,D]. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 7")
         mlp_out = hidden @ self.fc2_weight.T + self.fc2_bias
+
         # Step 8: Add the MLP output to x (second residual); [B,L,D]. [TODO-04]
-        ##raise NotImplementedError("TODO-04 Step 8")
-        return x+mlp_out
+        return x + mlp_out
 
 class ImageEncoder:
     def __init__(self, weights):
@@ -186,20 +186,20 @@ class ImageEncoder:
     def patchify(self, images):
         """TODO-01: Split [B,3,224,224] into forty-nine 32x32 patches; [B,49,3072]."""
         # Step 1: Separate patch-grid axes from pixels; [B,3,7,32,7,32]. [TODO-01]
-        ##raise NotImplementedError("TODO-01 Step 1")
-        B=images.shape[0]
-        patches=images.reshape(B,3,7,32,7,32)
+        # 每个空间轴拆成 7 组，每组 32 个像素。
+        B = images.shape[0]
+        patches = images.reshape(B, 3, 7, 32, 7, 32)
 
 
         # Step 2: Put patch rows/columns before patch pixels; [B,7,7,3,32,32]. [TODO-01]
-        ##raise NotImplementedError("TODO-01 Step 2")
-        patches=patches.transpose(0,2,4,1,3,5)
+        # 先排列块行、块列，后三轴只描述同一块的内容。
+        patches = patches.transpose(0, 2, 4, 1, 3, 5)
 
 
         # Step 3: Flatten in row-major patch order; 49 patches, 3*32*32=3072 pixels. [TODO-01]
-        ##raise NotImplementedError("TODO-01 Step 3")
-        return patches.reshape(B,49,3072)
-        
+        # 按行展开 49 个图块，每块有 3 × 32 × 32 个数。
+        return patches.reshape(B, 49, 3072)
+
     def embed(self, images):
         """TODO-05: Build visual tokens and add learned positions; [B,50,768]."""
         # Step 1: Turn the pixels into forty-nine patch vectors; [B,49,3072]. (provided)
@@ -207,16 +207,16 @@ class ImageEncoder:
 
         # Step 2: Project each patch to 768 features; [B,49,768]. [TODO-05]
         # The original patch convolution has no bias and uses [out,in] weights.
-        ##raise NotImplementedError("TODO-05 Step 2")
-        x=patches@self.patch_weight.T
+        # 卷积核已展开为矩阵，这一层没有偏置。
+        x = patches @ self.patch_weight.T
         # Step 3: Repeat the CLS token for every image; [1,1,768] -> [B,1,768]. (provided)
         cls = np.tile(self.cls, (images.shape[0], 1, 1))
 
         # Step 4: Prepend CLS to the patch sequence; [B,50,768]. [TODO-05]
-        ##raise NotImplementedError("TODO-05 Step 4")
+        # 第 0 个位置留给汇总整图信息的 CLS。
         x = np.concatenate((cls, x), axis=1)
         # Step 5: Add the learned position vectors by broadcasting; [B,50,768]. [TODO-05]
-        ##raise NotImplementedError("TODO-05 Step 5")
+        # 同一组位置向量广播到批次中的每张图。
         return x + self.position
 
     def __call__(self, images):
@@ -224,29 +224,29 @@ class ImageEncoder:
         # Step 1: Build patch/CLS embeddings; [B,50,768]. (provided)
         x = self.embed(images)
 
+
         # Step 2: Normalize the visual tokens before the Transformer. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 2")
         x = self.pre_norm(x)
+
         # Step 3: Run all 12 Transformer layers with all image tokens visible. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 3")
         for block in self.blocks:
             x = block(x, causal=False)
         # Step 4: Select CLS at token zero; [B,50,768] -> [B,768]. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 4")
+        # 每张图只保留第一个位置的向量。
         x = x[:, 0]
 
         # Step 5: Normalize CLS, then project into the shared space; [B,512]. [TODO-06]
         # visual.proj is already [in,out], so do NOT transpose it.
-        ##raise NotImplementedError("TODO-06 Step 5")
+        # 最终投影按输入、输出顺序存储，直接相乘。
         x = self.post_norm(x)
         x = x @ self.projection
+
         # Step 6: Sum squared features, then take sqrt for row lengths; [B,1]. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 6")
         lengths = np.sqrt(np.sum(x ** 2, axis=1, keepdims=True))
         # Step 7: Clamp lengths below 1e-12 with boolean indexing. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 7")
+        # 防止归一化时除以零。
         lengths[lengths < 1e-12] = 1e-12
 
+
         # Step 8: Divide each vector by its length using broadcasting; [B,512]. [TODO-06]
-        ##raise NotImplementedError("TODO-06 Step 8")
         return x / lengths
